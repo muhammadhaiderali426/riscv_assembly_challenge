@@ -1,0 +1,109 @@
+# part2_recursion.s - Tower of Hanoi
+# hanoi(a0 = n, a1 = from, a2 = to, a3 = via), pegs are ASCII 'A' 'B' 'C'
+
+.data
+prompt: .asciz "Enter number of disks: "
+m1:     .asciz "Move disk "
+m2:     .asciz " from "
+m3:     .asciz " to "
+nl:     .asciz "\n"
+
+.text
+.globl main
+main:
+    addi sp, sp, -16
+    sw   ra, 12(sp)
+    la   a0, prompt
+    jal  ra, print_str
+    jal  ra, read_int       # n comes back in a0
+    li   a1, 65             # 'A'
+    li   a2, 67             # 'C'
+    li   a3, 66             # 'B'
+    jal  ra, hanoi
+    lw   ra, 12(sp)
+    addi sp, sp, 16
+    jal  ra, exit
+
+hanoi:
+    addi sp, sp, -32
+    sw   ra, 28(sp)
+    sw   s0, 24(sp)         # save callee-saved regs, we use
+    sw   s1, 20(sp)         # them to keep our arguments
+    sw   s2, 16(sp)         # across the recursive calls
+    sw   s3, 12(sp)
+    mv   s0, a0             # n
+    mv   s1, a1             # from
+    mv   s2, a2             # to
+    mv   s3, a3             # via
+    ble  s0, zero, h_end    # base case
+
+    addi a0, s0, -1         # move n-1 disks from -> via
+    mv   a1, s1
+    mv   a2, s3
+    mv   a3, s2
+    jal  ra, hanoi
+
+    mv   a0, s0             # move disk n from -> to
+    mv   a1, s1
+    mv   a2, s2
+    jal  ra, print_move
+
+    addi a0, s0, -1         # move n-1 disks via -> to
+    mv   a1, s3
+    mv   a2, s2
+    mv   a3, s1
+    jal  ra, hanoi
+h_end:
+    lw   s3, 12(sp)
+    lw   s2, 16(sp)
+    lw   s1, 20(sp)
+    lw   s0, 24(sp)
+    lw   ra, 28(sp)
+    addi sp, sp, 32
+    ret
+
+# print_move(a0 = disk, a1 = from, a2 = to)
+print_move:
+    addi sp, sp, -16
+    sw   ra, 12(sp)
+    mv   t0, a0
+    mv   t1, a1
+    mv   t2, a2
+    la   a0, m1
+    jal  ra, print_str
+    mv   a0, t0
+    jal  ra, print_int
+    la   a0, m2
+    jal  ra, print_str
+    mv   a0, t1
+    jal  ra, print_char
+    la   a0, m3
+    jal  ra, print_str
+    mv   a0, t2
+    jal  ra, print_char
+    la   a0, nl
+    jal  ra, print_str
+    lw   ra, 12(sp)
+    addi sp, sp, 16
+    ret
+
+# ecall wrappers
+print_str:
+    li   a7, 4
+    ecall
+    ret
+print_int:
+    li   a7, 1
+    ecall
+    ret
+print_char:
+    li   a7, 11
+    ecall
+    ret
+read_int:
+    li   a7, 5
+    ecall
+    ret
+exit:
+    li   a7, 10
+    ecall

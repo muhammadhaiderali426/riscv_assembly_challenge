@@ -1,0 +1,109 @@
+# part3_encoding.s - decode fields of 6 encoded instructions (RARS)
+# opcode = bits 6:0, rd = 11:7, funct3 = 14:12, rs1 = 19:15
+
+.data
+words:  .word 0x007302B3    # add  x5, x6, x7
+        .word 0xFFB58513    # addi x10, x11, -5
+        .word 0x00C6A423    # sw   x12, 8(x13)
+        .word 0xFEF71CE3    # bne  x14, x15, -8
+        .word 0x12345837    # lui  x16, 0x12345
+        .word 0x1A5000EF    # jal  x1, 2468
+
+s_word: .asciz "Word "
+s_op:   .asciz "  opcode = "
+s_rd:   .asciz "  rd     = "
+s_rs1:  .asciz "  rs1    = "
+s_f3:   .asciz "  funct3 = "
+nl:     .asciz "\n"
+
+.text
+.globl main
+main:
+    addi sp, sp, -16
+    sw   ra, 12(sp)
+    sw   s0, 8(sp)
+    sw   s1, 4(sp)
+    sw   s2, 0(sp)
+    la   s0, words          # s0 = pointer to current word
+    li   s1, 0              # s1 = i
+    li   s2, 6              # s2 = number of words
+loop:
+    bge  s1, s2, done
+    la   a0, s_word
+    jal  ra, print_str
+    mv   a0, s1
+    jal  ra, print_int
+    la   a0, nl
+    jal  ra, print_str
+    lw   a0, 0(s0)
+    jal  ra, decode
+    addi s0, s0, 4
+    addi s1, s1, 1
+    j    loop
+done:
+    lw   s2, 0(sp)
+    lw   s1, 4(sp)
+    lw   s0, 8(sp)
+    lw   ra, 12(sp)
+    addi sp, sp, 16
+    jal  ra, exit
+
+# decode(a0 = word) - shift and mask each field, then print it
+decode:
+    addi sp, sp, -16
+    sw   ra, 12(sp)
+    sw   s0, 8(sp)
+    mv   s0, a0
+
+    andi a1, s0, 0x7F       # opcode
+    la   a0, s_op
+    jal  ra, print_field
+
+    srli a1, s0, 7          # rd
+    andi a1, a1, 0x1F
+    la   a0, s_rd
+    jal  ra, print_field
+
+    srli a1, s0, 15         # rs1
+    andi a1, a1, 0x1F
+    la   a0, s_rs1
+    jal  ra, print_field
+
+    srli a1, s0, 12         # funct3
+    andi a1, a1, 0x7
+    la   a0, s_f3
+    jal  ra, print_field
+
+    lw   s0, 8(sp)
+    lw   ra, 12(sp)
+    addi sp, sp, 16
+    ret
+
+# print_field(a0 = label, a1 = value)
+print_field:
+    addi sp, sp, -16
+    sw   ra, 12(sp)
+    sw   s0, 8(sp)
+    mv   s0, a1
+    jal  ra, print_str
+    mv   a0, s0
+    jal  ra, print_int
+    la   a0, nl
+    jal  ra, print_str
+    lw   s0, 8(sp)
+    lw   ra, 12(sp)
+    addi sp, sp, 16
+    ret
+
+# ecall wrappers
+print_str:
+    li   a7, 4
+    ecall
+    ret
+print_int:
+    li   a7, 1
+    ecall
+    ret
+exit:
+    li   a7, 10
+    ecall

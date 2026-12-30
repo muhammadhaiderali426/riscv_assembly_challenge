@@ -1,0 +1,153 @@
+# part1_array_ops.s - array functions (RARS)
+# args: a0 = array address, a1 = size, result returned in a0
+
+.data
+arr:    .word 12, -5, 33, 7, -18, 0, 25, -2, 41, -9, 16, 3
+n:      .word 12
+s_sum:  .asciz "Sum: "
+s_min:  .asciz "Min: "
+s_max:  .asciz "Max: "
+s_neg:  .asciz "Negative count: "
+nl:     .asciz "\n"
+
+.text
+.globl main
+main:
+    addi sp, sp, -16
+    sw   ra, 12(sp)
+    sw   s0, 8(sp)
+    sw   s1, 4(sp)
+
+    la   s0, arr            # s0 = array address
+    la   t0, n
+    lw   s1, 0(t0)          # s1 = size
+
+    mv   a0, s0
+    mv   a1, s1
+    jal  ra, sum_array
+    mv   a1, a0
+    la   a0, s_sum
+    jal  ra, print
+
+    mv   a0, s0
+    mv   a1, s1
+    jal  ra, find_min
+    mv   a1, a0
+    la   a0, s_min
+    jal  ra, print
+
+    mv   a0, s0
+    mv   a1, s1
+    jal  ra, find_max
+    mv   a1, a0
+    la   a0, s_max
+    jal  ra, print
+
+    mv   a0, s0
+    mv   a1, s1
+    jal  ra, count_negative
+    mv   a1, a0
+    la   a0, s_neg
+    jal  ra, print
+
+    lw   s1, 4(sp)
+    lw   s0, 8(sp)
+    lw   ra, 12(sp)
+    addi sp, sp, 16
+    li   a7, 10
+    ecall
+
+# print(a0 = label, a1 = number)
+print:
+    mv   t0, a1
+    li   a7, 4
+    ecall
+    mv   a0, t0
+    li   a7, 1
+    ecall
+    la   a0, nl
+    li   a7, 4
+    ecall
+    ret
+
+sum_array:
+    addi sp, sp, -16
+    sw   s0, 12(sp)         # s0 is callee-saved so save it
+    li   s0, 0              # sum
+    li   t0, 0              # i
+sum_loop:
+    bge  t0, a1, sum_end
+    slli t1, t0, 2
+    add  t1, t1, a0
+    lw   t2, 0(t1)
+    add  s0, s0, t2
+    addi t0, t0, 1
+    j    sum_loop
+sum_end:
+    mv   a0, s0
+    lw   s0, 12(sp)
+    addi sp, sp, 16
+    ret
+
+find_min:
+    addi sp, sp, -16
+    sw   s0, 12(sp)
+    lw   s0, 0(a0)          # start with first element
+    li   t0, 1
+min_loop:
+    bge  t0, a1, min_end
+    slli t1, t0, 2
+    add  t1, t1, a0
+    lw   t2, 0(t1)
+    bge  t2, s0, min_skip   # signed compare
+    mv   s0, t2
+min_skip:
+    addi t0, t0, 1
+    j    min_loop
+min_end:
+    mv   a0, s0
+    lw   s0, 12(sp)
+    addi sp, sp, 16
+    ret
+
+find_max:
+    addi sp, sp, -16
+    sw   s0, 12(sp)
+    lw   s0, 0(a0)
+    li   t0, 1
+max_loop:
+    bge  t0, a1, max_end
+    slli t1, t0, 2
+    add  t1, t1, a0
+    lw   t2, 0(t1)
+    ble  t2, s0, max_skip
+    mv   s0, t2
+max_skip:
+    addi t0, t0, 1
+    j    max_loop
+max_end:
+    mv   a0, s0
+    lw   s0, 12(sp)
+    addi sp, sp, 16
+    ret
+
+count_negative:
+    addi sp, sp, -16
+    sw   s0, 12(sp)
+    li   s0, 0              # count
+    li   t0, 0
+neg_loop:
+    bge  t0, a1, neg_end
+    slli t1, t0, 2
+    add  t1, t1, a0
+    lw   t2, 0(t1)
+    bge  t2, zero, neg_skip
+    addi s0, s0, 1
+neg_skip:
+    addi t0, t0, 1
+    j    neg_loop
+neg_end:
+    mv   a0, s0
+    lw   s0, 12(sp)
+    addi sp, sp, 16
+    ret
